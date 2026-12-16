@@ -1,0 +1,17 @@
+[test]
+ansible-test1.rbruzzon.test ansible_host=192.168.122.11 ansible_user=root
+ansible-test2.rbruzzon.test ansible_host=192.168.122.12 ansible_user=root
+ansible-test3.rbruzzon.test ansible_host=192.168.122.13 ansible_user=root
+
+[fe]
+ansible-fe1.rbruzzon.test ansible_host=192.168.122.21 ansible_user=root
+ansible-fe2.rbruzzon.test ansible_host=192.168.122.22 ansible_user=root
+
+[be]
+ansible-be1.rbruzzon.test ansible_host=192.168.122.31 ansible_user=root
+ansible-be2.rbruzzon.test ansible_host=192.168.122.32 ansible_user=root
+
+[lab_vms:children]
+test
+fe
+be
