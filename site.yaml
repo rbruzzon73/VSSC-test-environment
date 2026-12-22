@@ -1,0 +1,132 @@
+---
+- name: Ping all
+  hosts: all
+  become: true
+  tasks:
+    - name: Ping all
+      ansible.builtin.ping:
+      register: ping_results
+
+    - name: Ping result
+      ansible.builtin.debug:
+        var: ping_results
+
+- name: Install and start httpd
+  hosts: fe
+  become: true
+  tasks:
+    - name: install httpd
+      ansible.builtin.dnf:
+        name: httpd
+        state: present
+    - name: copy intex.html
+      ansible.builtin.copy:
+        src: files/index.html
+        dest: /var/www/html/index.html
+        mode: '0644'
+    - name: start service
+      ansible.builtin.service:
+        name: httpd
+        state: started
+        enabled: true
+
+- name: Install maridb in backend Servers
+  hosts: be
+  become: true
+  tasks:
+    - name: install mariadb
+      ansible.builtin.dnf:
+        name: mariadb-server
+        state: present
+        # state: latest
+        # update_only: yes
+    - name: start service
+      ansible.builtin.service:
+        name: mariadb
+        state: started
+        enabled: true
+
+#- name: Update all pkgs
+#  hosts: be
+#  become: true
+#  tasks:
+#    - name: update all pkgs
+#      ansible.builtin.dnf:
+#        name: "*"
+#        state: latest
+#        disable_excludes: none
+#        exclude:
+#          - pacemaker*
+#          - corosync*
+#          - pcs*
+
+- name: Add line to the index.html
+  hosts: fe
+  become: true
+  tasks:
+    - name: Add line to index.html
+      ansible.builtin.lineinfile:
+        path: /var/www/html/index.html
+        line: "by Riccardo"
+        create: false
+        
+- name: Replace to nel file index.html
+  hosts: fe
+  become: true
+  tasks:
+    - name: Replace to nel file in modo ricursivo via backrefs
+      ansible.builtin.lineinfile:
+        path: /var/www/html/index.html
+        regexp: '^(.*)\bto\b(.*)$'
+        line: '\1e ciao da\2'
+        backrefs: true    
+      
+    - name: Restart service
+      ansible.builtin.service:
+        name: httpd
+        state: restarted
+
+- name: Install and start firewalld
+  hosts: fe
+  become: true
+  tasks:
+    - name: Install firewalld
+      ansible.builtin.dnf:
+        name: firewalld
+        state: present
+
+    - name: Start service
+      ansible.builtin.service:
+        name: firewalld
+        state: started
+        enabled: true
+
+    - name: Open http
+      ansible.posix.firewalld:
+        service: http
+        state: enabled
+        permanent: true 
+        immediate: true
+
+    - name: Remove Port 80
+      ansible.posix.firewalld:
+        port: 80/tcp
+        zone: public
+        state: disabled
+        permanent: true
+        immediate: true
+
+- name: Test URL
+  hosts: fe
+  become: true
+  tasks:
+    - name: Check HTTPD via URL
+      ansible.builtin.uri:
+        uri: "http://{{ inventory_hostname }}"
+        return_content: true
+        status_code: 200
+      register: results
+
+    - name: Display results
+      ansible.builtin.debug:
+        vars: results
