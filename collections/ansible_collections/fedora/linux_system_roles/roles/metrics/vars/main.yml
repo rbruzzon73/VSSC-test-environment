@@ -1,0 +1,142 @@
+# SPDX-License-Identifier: MIT
+---
+
+__metrics_domains: []
+__metrics_accounts: {}
+
+__metrics_required_facts:
+  - architecture
+  - distribution
+  - distribution_major_version
+  - distribution_version
+  - os_family
+
+# the subsets of ansible_facts that need to be gathered in case any of the
+# facts in required_facts is missing; see the documentation of
+# the 'gather_subset' parameter of the 'setup' module
+__metrics_required_facts_subsets: "{{ ['!all', '!min'] + __metrics_required_facts }}"
+
+__metrics_write_log_file: false
+
+__metrics_grafana_cert_dir: /etc/pki/tls/certs
+__metrics_grafana_private_key_dir: /etc/pki/tls/private
+
+# Assisted by OpenCode using model(s) GPT-6.1 Sol, Claude Opus 5.5
+# Optional public inputs stay undefined until the caller supplies them.
+__metrics_pcp_push_client_input: "{{ metrics_pcp_push_client | default({}) }}"
+__metrics_pcp_push_collector_input: "{{ metrics_pcp_push_collector | default({}) }}"
+__metrics_pcp_push_client_requests: "{{ metrics_pcp_push_client_certificates | default([]) }}"
+__metrics_pcp_push_collector_requests: "{{ metrics_pcp_push_collector_certificates | default([]) }}"
+# Certificate requests take precedence over supplied cert/key paths and sources.
+# Otherwise an explicit path is also the destination for a controller file.
+__metrics_pcp_push_client_files:
+  cert: >-
+    {{ (__metrics_pcp_push_client_requests[0].name ~ '.crt'
+        if __metrics_pcp_push_client_requests[0].name.startswith('/')
+        else __metrics_grafana_cert_dir ~ '/' ~ __metrics_pcp_push_client_requests[0].name ~ '.crt')
+       if __metrics_pcp_push_client_requests | length > 0
+       else __metrics_pcp_push_client_input.cert if __metrics_pcp_push_client_input.cert | default('') | length > 0
+       else __metrics_grafana_cert_dir ~ '/' ~ (metrics_pcp_push_client_cert_src | basename)
+       if metrics_pcp_push_client_cert_src | default('') | length > 0 else '' }}
+  private_key: >-
+    {{ (__metrics_pcp_push_client_requests[0].name ~ '.key'
+        if __metrics_pcp_push_client_requests[0].name.startswith('/')
+        else __metrics_grafana_private_key_dir ~ '/' ~ __metrics_pcp_push_client_requests[0].name ~ '.key')
+       if __metrics_pcp_push_client_requests | length > 0
+       else __metrics_pcp_push_client_input.private_key if __metrics_pcp_push_client_input.private_key | default('') | length > 0
+       else __metrics_grafana_private_key_dir ~ '/' ~ (metrics_pcp_push_client_private_key_src | basename)
+       if metrics_pcp_push_client_private_key_src | default('') | length > 0 else '' }}
+  ca_cert: >-
+    {{ __metrics_pcp_push_client_input.ca_cert if __metrics_pcp_push_client_input.ca_cert | default('') | length > 0
+       else __metrics_grafana_cert_dir ~ '/' ~ (metrics_pcp_push_client_ca_cert_src | basename)
+       if metrics_pcp_push_client_ca_cert_src | default('') | length > 0 else '' }}
+__metrics_pcp_push_collector_files:
+  cert: >-
+    {{ (__metrics_pcp_push_collector_requests[0].name ~ '.crt'
+        if __metrics_pcp_push_collector_requests[0].name.startswith('/')
+        else __metrics_grafana_cert_dir ~ '/' ~ __metrics_pcp_push_collector_requests[0].name ~ '.crt')
+       if __metrics_pcp_push_collector_requests | length > 0
+       else __metrics_pcp_push_collector_input.cert if __metrics_pcp_push_collector_input.cert | default('') | length > 0
+       else __metrics_grafana_cert_dir ~ '/' ~ (metrics_pcp_push_collector_cert_src | basename)
+       if metrics_pcp_push_collector_cert_src | default('') | length > 0 else '' }}
+  private_key: >-
+    {{ (__metrics_pcp_push_collector_requests[0].name ~ '.key'
+        if __metrics_pcp_push_collector_requests[0].name.startswith('/')
+        else __metrics_grafana_private_key_dir ~ '/' ~ __metrics_pcp_push_collector_requests[0].name ~ '.key')
+       if __metrics_pcp_push_collector_requests | length > 0
+       else __metrics_pcp_push_collector_input.private_key if __metrics_pcp_push_collector_input.private_key | default('') | length > 0
+       else __metrics_grafana_private_key_dir ~ '/' ~ (metrics_pcp_push_collector_private_key_src | basename)
+       if metrics_pcp_push_collector_private_key_src | default('') | length > 0 else '' }}
+  ca_cert: >-
+    {{ __metrics_pcp_push_collector_input.ca_cert if __metrics_pcp_push_collector_input.ca_cert | default('') | length > 0
+       else __metrics_grafana_cert_dir ~ '/' ~ (metrics_pcp_push_collector_ca_cert_src | basename)
+       if metrics_pcp_push_collector_ca_cert_src | default('') | length > 0 else '' }}
+__metrics_pcp_push_client: >-
+  {{ __metrics_pcp_push_client_input | combine(__metrics_pcp_push_client_files |
+     dict2items | selectattr('value') | list | items2dict) }}
+__metrics_pcp_push_collector: >-
+  {{ __metrics_pcp_push_collector_input | combine(__metrics_pcp_push_collector_files |
+     dict2items | selectattr('value') | list | items2dict) }}
+
+__metrics_pcp_push_file_sources:
+  - kind: client
+    field: cert
+    src: "{{ metrics_pcp_push_client_cert_src | default('') }}"
+    dest: "{{ __metrics_pcp_push_client_files.cert }}"
+    copy_file: "{{ __metrics_pcp_push_client_requests | length == 0 }}"
+  - kind: client
+    field: private_key
+    src: "{{ metrics_pcp_push_client_private_key_src | default('') }}"
+    dest: "{{ __metrics_pcp_push_client_files.private_key }}"
+    copy_file: "{{ __metrics_pcp_push_client_requests | length == 0 }}"
+  - kind: client
+    field: ca_cert
+    src: "{{ metrics_pcp_push_client_ca_cert_src | default('') }}"
+    dest: "{{ __metrics_pcp_push_client_files.ca_cert }}"
+    copy_file: true
+  - kind: collector
+    field: cert
+    src: "{{ metrics_pcp_push_collector_cert_src | default('') }}"
+    dest: "{{ __metrics_pcp_push_collector_files.cert }}"
+    copy_file: "{{ __metrics_pcp_push_collector_requests | length == 0 }}"
+  - kind: collector
+    field: private_key
+    src: "{{ metrics_pcp_push_collector_private_key_src | default('') }}"
+    dest: "{{ __metrics_pcp_push_collector_files.private_key }}"
+    copy_file: "{{ __metrics_pcp_push_collector_requests | length == 0 }}"
+  - kind: collector
+    field: ca_cert
+    src: "{{ metrics_pcp_push_collector_ca_cert_src | default('') }}"
+    dest: "{{ __metrics_pcp_push_collector_files.ca_cert }}"
+    copy_file: true
+
+# Upstream TLS file validation invokes the OpenSSL CLI, not just libssl.
+__metrics_pcp_push_tls: >-
+  {{ (__metrics_pcp_push_client_input.enabled | default(false) | bool and
+      (__metrics_pcp_push_client_input.collector_url | default('')).startswith('https://')) or
+     (__metrics_pcp_push_collector_input.enabled | default(false) | bool and
+      __metrics_pcp_push_collector.cert | default('') | length > 0) }}
+
+# BEGIN - DO NOT EDIT THIS BLOCK - rh distros variables
+# Ansible distribution identifiers that the role treats like RHEL
+__metrics_rh_distros:
+  - AlmaLinux
+  - CentOS
+  - RedHat
+  - Rocky
+
+# Same as above but includes Fedora
+__metrics_rh_distros_fedora: "{{ __metrics_rh_distros + ['Fedora'] }}"
+
+# Use this in conditionals to check if distro is Red Hat or clone
+__metrics_is_rh_distro: "{{ ansible_facts['distribution'] in __metrics_rh_distros }}"
+
+# Use this in conditionals to check if distro is Red Hat or clone, or Fedora
+__metrics_is_rh_distro_fedora: "{{ ansible_facts['distribution'] in __metrics_rh_distros_fedora }}"
+
+# Use these in conditionals to check if distro is Red Hat or clone of a specific major version
+__metrics_is_rh_distro_7: "{{ __metrics_is_rh_distro and ansible_facts['distribution_major_version'] == '7' }}"
+__metrics_is_rh_distro_8: "{{ __metrics_is_rh_distro and ansible_facts['distribution_major_version'] == '8' }}"
+__metrics_is_rh_distro_9: "{{ __metrics_is_rh_distro and ansible_facts['distribution_major_version'] == '9' }}"
+__metrics_is_rh_distro_10: "{{ __metrics_is_rh_distro and ansible_facts['distribution_major_version'] == '10' }}"
+# END - DO NOT EDIT THIS BLOCK - rh distros variables

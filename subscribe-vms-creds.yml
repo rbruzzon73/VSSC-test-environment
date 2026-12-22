@@ -1,0 +1,23 @@
+---
+- name: Register and subscribe all VMs using Red Hat credentials
+  hosts: all
+  become: true
+  vars:
+    rhsm_username: "{{ lookup('env', 'RHSM_USERNAME') }}"
+    rhsm_password: "{{ lookup('env', 'RHSM_PASSWORD') }}"
+    rhsm_pool_ids: []
+
+  tasks:
+    - name: Register and attach subscription
+      community.general.redhat_subscription:
+        state: present
+        username: "{{ rhsm_username }}"
+        password: "{{ rhsm_password }}"
+        auto_attach: true
+        pool_ids: "{{ rhsm_pool_ids }}"
+      register: rhsm_result
+
+    - name: Refresh entitlement data
+      ansible.builtin.command: subscription-manager refresh
+      changed_when: false
+      when: rhsm_result is succeeded

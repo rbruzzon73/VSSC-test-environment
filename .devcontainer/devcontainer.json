@@ -1,0 +1,17 @@
+{
+  "name": "Ansible EE Dev Environment",
+  "image": "registry.redhat.io/ansible-automation-platform-24/ee-supported-rhel8:2.0-1796868806",
+  "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+  "remoteEnv": {
+    "PATH": "${containerEnv:PATH}:/root/.local/bin:/home/runner/.local/bin"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "redhat.ansible",
+        "ms-python.python"
+      ]
+    }
+  }
+  "postCreateCommand": "python3 -m pip install --user ansible-navigator"
+}

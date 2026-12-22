@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: MIT
+---
+# Assisted by OpenCode using model(s) GPT-6.1 Sol, Claude Opus 5.5
+- name: Require an enabled push service for certificate requests
+  ansible.builtin.assert:
+    that: item.enabled | bool
+    fail_msg: >-
+      {{ item.requests_var }} is set, but {{ item.config_var }}.enabled is not
+      true. Set {{ item.config_var }}.enabled to true to issue certificates
+      for push, or remove {{ item.requests_var }}.
+  loop:
+    - requests_var: metrics_pcp_push_client_certificates
+      config_var: metrics_pcp_push_client
+      requests: "{{ __metrics_pcp_push_client_requests }}"
+      enabled: "{{ __metrics_pcp_push_client_input.enabled | default(false) }}"
+    - requests_var: metrics_pcp_push_collector_certificates
+      config_var: metrics_pcp_push_collector
+      requests: "{{ __metrics_pcp_push_collector_requests }}"
+      enabled: "{{ __metrics_pcp_push_collector_input.enabled | default(false) }}"
+  when: item.requests | length > 0
+  loop_control:
+    label: "{{ item.requests_var }}"
+
+- name: Require a RedHat-family host for push certificate requests
+  ansible.builtin.assert:
+    that: ansible_facts['os_family'] == 'RedHat'
+    fail_msg: >-
+      metrics_pcp_push_client_certificates and
+      metrics_pcp_push_collector_certificates are only supported on
+      RedHat-family hosts, but this host is
+      {{ ansible_facts['distribution'] | default('unknown') }}
+      ({{ ansible_facts['os_family'] | default('unknown') }} family).
+      Provision the certificates another way and set cert and private_key in
+      metrics_pcp_push_client or metrics_pcp_push_collector instead.
+  when: >-
+    __metrics_pcp_push_client_requests | length > 0 or
+    __metrics_pcp_push_collector_requests | length > 0
+
+- name: Validate push certificate request names
+  ansible.builtin.assert:
+    that:
+      - item.1.name is defined
+      - item.1.name is string
+      - item.1.name | length > 0
+      - item.1.name.startswith('/') or item.1.name is match('^[A-Za-z0-9_.-]+$')
+      - item.1.name not in ['.', '..']
+    fail_msg: >-
+      Invalid certificate request name {{ __metrics_name }} in {{ item.0 }}. Use an
+      absolute path or a simple file name made of letters, digits, '.', '_'
+      or '-', for example 'collector' or '/etc/pki/pcp/collector'.
+  vars:
+    __metrics_name: >-
+      {{ ("'" ~ item.1.name ~ "'") if item.1.name is defined else '(missing)' }}
+  loop: >-
+    {{ (['metrics_pcp_push_client_certificates'] |
+        product(__metrics_pcp_push_client_requests) | list) +
+       (['metrics_pcp_push_collector_certificates'] |
+        product(__metrics_pcp_push_collector_requests) | list) }}
+  loop_control:
+    label: "{{ item.0 }}"
+
+- name: Require an enabled push service for controller TLS files
+  ansible.builtin.assert:
+    that: lookup('vars', '__metrics_pcp_push_' ~ item.kind ~ '_input').enabled | default(false) | bool
+    fail_msg: >-
+      metrics_pcp_push_{{ item.kind }}_{{ item.field }}_src is set, but
+      metrics_pcp_push_{{ item.kind }}.enabled is not true. Enable that push
+      service or remove the controller file input.
+  loop: "{{ __metrics_pcp_push_file_sources }}"
+  loop_control:
+    label: "metrics_pcp_push_{{ item.kind }}_{{ item.field }}_src"
+  when: item.src | length > 0
+
+- name: Assert metrics_username is a string
+  ansible.builtin.assert:
+    that:
+      - metrics_username is string
+    fail_msg: >-
+      metrics_username must be a string,
+      got {{ metrics_username | type_debug }}
+  when: metrics_username is defined
+
+- name: Assert metrics_monitored_hosts is a list of strings
+  ansible.builtin.assert:
+    that:
+      - >-
+        metrics_monitored_hosts is sequence
+        and metrics_monitored_hosts is not mapping
+        and metrics_monitored_hosts is not string
+        and metrics_monitored_hosts | reject('string') | list | length == 0
+    fail_msg: >-
+      metrics_monitored_hosts must be a list of strings,
+      got {{ metrics_monitored_hosts | type_debug }}
+  when: metrics_monitored_hosts is defined
+
+- name: Assert metrics_optional_domains is a list of strings
+  ansible.builtin.assert:
+    that:
+      - >-
+        metrics_optional_domains is sequence
+        and metrics_optional_domains is not mapping
+        and metrics_optional_domains is not string
+        and metrics_optional_domains | reject('string') | list | length == 0
+    fail_msg: >-
+      metrics_optional_domains must be a list of strings,
+      got {{ metrics_optional_domains | type_debug }}
+  when: metrics_optional_domains is defined
+
+- name: Assert metrics_optional_packages is a list of strings
+  ansible.builtin.assert:
+    that:
+      - >-
+        metrics_optional_packages is sequence
+        and metrics_optional_packages is not mapping
+        and metrics_optional_packages is not string
+        and metrics_optional_packages | reject('string') | list | length == 0
+    fail_msg: >-
+      metrics_optional_packages must be a list of strings,
+      got {{ metrics_optional_packages | type_debug }}
+  when: metrics_optional_packages is defined
