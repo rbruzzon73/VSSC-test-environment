@@ -1,5 +1,3 @@
-ansible-test4.rbruzzon.test ansible_host=192.168.122.14 ansible_user=root
-
 [test]
 ansible-test1.rbruzzon.test ansible_host=192.168.122.11 ansible_user=root
 ansible-test2.rbruzzon.test ansible_host=192.168.122.12 ansible_user=root
